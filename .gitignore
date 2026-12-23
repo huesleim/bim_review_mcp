@@ -1,0 +1,21 @@
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# config local e estado
+config.json
+.revit_qa_state/
+
+# normas (direitos da ABNT), modelos e exportações
+docs/norms/
+*.pdf
+*.rvt
+*.rfa
+*.rws
+*.dwg
+*.bak

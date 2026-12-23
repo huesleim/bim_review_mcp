@@ -1,0 +1,7 @@
+{
+  "library_root": "library",
+  "state_dir": ".revit_qa_state",
+  "bridge": "mock",
+  "revit_version": 2025,
+  "live_report": true
+}

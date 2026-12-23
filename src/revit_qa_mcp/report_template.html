@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificação do modelo</title>
+<style>
+/* Prancha de verificação: a página se comporta como uma folha de desenho. Cada prancha do modelo é uma linha do índice;
+   as que têm Erros ganham uma nuvem de revisão, a marcação que arquitetos já usam para apontar problema numa prancha. */
+:root {
+  color-scheme: dark;
+  --page: #101315;
+  --sheet: #171b1e;
+  --raise: #1e2427;
+  --ink: #e7eaec;
+  --pencil: #9aa5ac;
+  --line: #262d32;
+  --line-strong: #3b464d;
+  --erro: #ff6b5e;
+  --apontamento: #f2c14e;
+  --melhoria: #6fa8ff;
+  --focus: #9ec5ff;
+}
+@media (prefers-color-scheme: light) {
+  :root:where(:not([data-theme="dark"])) {
+    color-scheme: light;
+    --page: #eceff1; --sheet: #fafbfb; --raise: #f1f3f4; --ink: #14181b; --pencil: #56626a;
+    --line: #d6dce0; --line-strong: #aab4bb; --erro: #c3352b; --apontamento: #9a6a00; --melhoria: #2459c4; --focus: #1b4fb3;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #eceff1; --sheet: #fafbfb; --raise: #f1f3f4; --ink: #14181b; --pencil: #56626a;
+  --line: #d6dce0; --line-strong: #aab4bb; --erro: #c3352b; --apontamento: #9a6a00; --melhoria: #2459c4; --focus: #1b4fb3;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 "Bahnschrift", "DIN Alternate", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.page { max-width: 1240px; margin: 0 auto; padding: 0 20px 64px; }
+
+/* carimbo: número do projeto, abas e estado da leitura */
+.stamp { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 28px; border-bottom: 2px solid var(--ink); }
+.stamp .id { display: flex; flex-direction: column; justify-content: center; padding: 18px 0 14px; min-width: 0; margin-right: auto; }
+.stamp .num { font-size: 13px; color: var(--pencil); }
+.stamp .name { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.tabs { display: flex; align-items: flex-end; gap: 4px; }
+.tab { background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; padding: 12px 16px 10px; font-size: 15px; font-weight: 600; color: var(--pencil); cursor: pointer; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; color: var(--pencil); font-size: 13px; }
+.chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 11px; color: var(--ink); }
+.chip.demo { border-color: var(--apontamento); background: color-mix(in srgb, var(--apontamento) 16%, transparent); }
+
+/* formas: a categoria nunca depende só da cor */
+.shape { display: inline-block; width: 12px; height: 12px; flex: none; background: var(--c); }
+.c-erro { --c: var(--erro); } .c-apontamento { --c: var(--apontamento); } .c-melhoria { --c: var(--melhoria); }
+.shape.c-erro { border-radius: 2px; }
+.shape.c-apontamento { border-radius: 50%; }
+.shape.c-melhoria { clip-path: polygon(50% 6%, 96% 92%, 4% 92%); }
+.shape.ok { background: none; border: 2px solid var(--pencil); border-radius: 2px; }
+
+/* veredito e totais */
+.verdict { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 22px 48px; padding: 34px 0 30px; }
+.totals { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.total { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 10px; min-width: 150px; padding: 8px 14px 9px; background: none; border: 1px solid var(--line); border-radius: 8px; text-align: left; cursor: pointer; }
+.total:hover { background: var(--raise); }
+.total[aria-pressed="true"] { border-color: var(--ink); background: var(--raise); }
+.total b { grid-row: 1 / 3; font-size: 36px; line-height: 1; font-weight: 650; }
+.total .lab { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.total .sub { color: var(--pencil); font-size: 12.5px; }
+
+/* painéis */
+.layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 40px; align-items: start; }
+h2 { margin: 0; font-size: 16px; font-weight: 650; }
+h2 small { font-weight: 400; color: var(--pencil); font-size: 14px; margin-left: 6px; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
+.link { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13.5px; }
+
+/* índice de pranchas */
+.index { position: sticky; top: 12px; }
+.rows { max-height: min(68vh, 760px); overflow: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px 84px; align-items: center; border-bottom: 1px solid var(--line); min-height: 46px; }
+.row:last-child { border-bottom: 0; }
+.row.colhead { position: sticky; top: 0; z-index: 2; background: var(--page); border-bottom: 1px solid var(--line-strong); min-height: 40px; }
+.sheetbtn { grid-column: 1; display: flex; align-items: center; gap: 14px; min-width: 0; height: 100%; padding: 6px 4px 6px 12px; background: none; border: 0; text-align: left; cursor: pointer; }
+.sheetbtn:hover .nm, .sheetbtn[aria-pressed="true"] .nm { text-decoration: underline; text-underline-offset: 3px; }
+.sheetbtn[aria-pressed="true"] { background: var(--raise); }
+.no { position: relative; flex: none; width: 74px; font-size: 15px; font-weight: 650; text-align: center; font-stretch: 85%; letter-spacing: 0.01em; }
+.no svg { position: absolute; left: -6px; top: 50%; width: 86px; height: 36px; margin-top: -18px; overflow: visible; pointer-events: none; }
+.no svg path { fill: none; stroke: var(--erro); stroke-width: 1.7; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: cloud .85s cubic-bezier(.4,.1,.2,1) both; animation-delay: calc(var(--i, 0) * 90ms); }
+.nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.clean .no, .row.clean .nm { color: var(--pencil); }
+.cnt { display: grid; place-items: center; height: 100%; min-height: 46px; background: none; border: 0; cursor: pointer; font-size: 15px; font-weight: 650; }
+.cnt:hover { background: var(--raise); }
+.cnt[aria-pressed="true"] { background: var(--raise); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cnt .in { display: inline-flex; align-items: center; gap: 6px; }
+.cnt.zero { cursor: default; color: var(--line-strong); font-weight: 400; }
+.cnt.zero:hover { background: none; }
+.colhead .hd { display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; background: none; border: 0; cursor: pointer; font-size: 12.5px; color: var(--pencil); }
+.colhead .hd:hover, .colhead .hd[aria-pressed="true"] { color: var(--ink); }
+.colhead .hd[aria-pressed="true"] .lb { text-decoration: underline; text-underline-offset: 3px; }
+.colhead .first { grid-column: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 12px; font-size: 12.5px; color: var(--pencil); }
+.onlybad { background: none; border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 10px; font-size: 12px; cursor: pointer; }
+.onlybad[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+
+/* achados */
+#filter { display: flex; align-items: center; gap: 10px; min-height: 22px; padding: 10px 0 0; font-size: 13.5px; color: var(--pencil); }
+.items { margin: 0; padding: 0; list-style: none; }
+.item { display: grid; grid-template-columns: 3.1rem minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.fid { justify-self: start; padding: 1px 9px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 13px; font-weight: 700; }
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--pencil); }
+.where b { color: var(--ink); font-weight: 650; }
+.where .sh { border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 7px; color: var(--ink); font-size: 12.5px; }
+.msg { margin: 4px 0 0; max-width: 68ch; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.copy, .show, .primary { border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.copy { background: none; border: 1px solid var(--line-strong); }
+.copy:hover { background: var(--raise); }
+.show, .primary { background: var(--ink); color: var(--page); border: 1px solid var(--ink); font-weight: 650; }
+.show:hover, .primary:hover { opacity: .88; }
+.show[disabled], .primary[disabled] { opacity: .55; cursor: progress; }
+.noloc { color: var(--pencil); font-size: 13px; white-space: nowrap; }
+.empty { padding: 20px 0; color: var(--pencil); }
+
+/* ocorrências NBR 9050: o nº é o mesmo que aparece no desenho */
+.fixes { margin: 10px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
+.fixes li { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.fixes li:last-child { border-bottom: 0; }
+.fixes .tag { grid-row: 1 / 3; justify-self: start; padding: 0 8px; border: 1.5px solid var(--erro); border-radius: 4px; color: var(--erro); font-weight: 700; font-size: 13px; }
+.fixes .subj { font-weight: 650; }
+.fixes .fix { grid-column: 2; color: var(--pencil); font-size: 13.5px; }
+.fixes .show { grid-row: 1 / 3; grid-column: 3; padding: 3px 10px; }
+.drawn { margin: 8px 0 0; font-size: 13px; color: var(--pencil); }
+.drawn b { color: var(--ink); font-weight: 650; }
+figure.norm { margin: 12px 0 0; padding: 10px 12px 12px; border-left: 3px solid var(--line-strong); background: var(--raise); border-radius: 0 6px 6px 0; }
+figure.norm figcaption { font-size: 12.5px; color: var(--pencil); margin-bottom: 8px; }
+figure.norm figcaption b { color: var(--ink); }
+.item > figure.norm { grid-column: 2 / -1; margin-top: 0; }
+
+/* cobertura por norma: atende, não atende, não deu para verificar */
+.coverage { margin: 30px 0; }
+.coverage table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.coverage th { padding: 6px 10px 6px 0; text-align: left; font-size: 12.5px; font-weight: 600; color: var(--pencil); border-bottom: 1px solid var(--ink); }
+.coverage td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.coverage .n { text-align: right; white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }
+.coverage td small { display: block; color: var(--pencil); font-size: 12.5px; }
+.coverage .n.bad { color: var(--erro); } .coverage .n.unk { color: var(--apontamento); }
+.coverage details { margin-top: 10px; font-size: 13.5px; } .coverage summary { cursor: pointer; }
+.coverage details ul { margin: 8px 0 0; padding-left: 18px; color: var(--pencil); }
+
+/* aprovações: a pessoa confere e decide aqui mesmo */
+.approvals { display: grid; gap: 12px; margin: 0 0 28px; }
+.card { padding: 14px 16px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--sheet); }
+.card h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--pencil); }
+.card .sum { margin: 0; max-width: 90ch; }
+.card ul { margin: 8px 0 0; padding-left: 18px; color: var(--apontamento); font-size: 13.5px; }
+.card pre { margin: 8px 0 0; max-height: 220px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--raise); font-size: 12.5px; }
+.card .acts { justify-content: flex-start; margin-top: 12px; }
+.card .res { margin: 10px 0 0; font-weight: 600; }
+.card ul.checks { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; color: var(--ink); }
+.card ul.checks li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); font-size: 14px; }
+.card ul.checks small { display: block; color: var(--pencil); font-size: 12.5px; }
+.card ul.checks .ic { font-weight: 700; }
+.card .ck-ok .ic { color: var(--ink); } .card .ck-fail .ic { color: var(--erro); } .card .ck-warn .ic { color: var(--apontamento); }
+.card .scriptname { margin: 10px 0 0; font-size: 13px; color: var(--pencil); }
+.card pre { max-height: 320px; }
+
+/* aba Projeto */
+.project { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; padding-top: 30px; align-items: start; }
+.stack { display: grid; gap: 34px; }
+.note { margin: 12px 0 0; color: var(--pencil); font-size: 13.5px; }
+.note.demo { color: var(--ink); }
+.tasks { margin: 0; padding: 0; list-style: none; }
+.task { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.task b { display: block; }
+.task .where { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 15px; font-weight: 650; }
+.task span { display: block; color: var(--pencil); font-size: 13.5px; }
+.task .run { margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; }
+.task .script { border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 8px; font-size: 12.5px; }
+
+/* croqui do achado (NBR 9050): abre ao clicar em Mostrar */
+#sketch { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: min(92vw, 380px); padding: 12px 14px 10px; border: 1.5px solid var(--ink);
+  border-radius: 10px; background: var(--sheet); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+#sketch .sk-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+#sketch .sk-head button { background: none; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--pencil); }
+#skSvg { display: block; width: 100%; height: auto; margin-top: 8px; }
+#skSvg .wall { fill: var(--pencil); opacity: .55; }
+#skSvg .room { fill: color-mix(in srgb, var(--pencil) 10%, transparent); stroke: var(--ink); stroke-width: 1.5; }
+#skSvg .bad { stroke: var(--erro); fill: none; stroke-width: 2.2; }
+#skSvg .need { stroke: var(--erro); fill: none; stroke-width: 1.4; stroke-dasharray: 5 4; }
+#skSvg .fit { stroke: var(--ink); fill: none; stroke-width: 1.4; }
+#skSvg .leaf { stroke: var(--ink); fill: none; stroke-width: 1.4; }
+#skSvg .swing { stroke: var(--pencil); fill: none; stroke-width: 1; stroke-dasharray: 3 3; }
+#skSvg text { fill: var(--ink); font-size: 11px; }
+#skSvg text.r { fill: var(--erro); font-weight: 650; }
+#skNote { margin: 6px 0 0; color: var(--pencil); font-size: 12.5px; }
+.markbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -12px 0 24px; }
+.markbar span { color: var(--pencil); font-size: 13.5px; }
+
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); opacity: 0; max-width: min(92vw, 560px); padding: 10px 16px; border-radius: 8px; background: var(--ink); color: var(--page); font-size: 14px; transition: opacity .18s, transform .18s; pointer-events: none; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* o único movimento da página: as nuvens de revisão se desenham sobre as pranchas com erro */
+@keyframes cloud { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .no svg path { animation: none; } #toast { transition: none; } }
+
+@media (max-width: 1000px) {
+  .layout, .project { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .index { position: static; }
+  .rows { max-height: none; }
+}
+@media (max-width: 600px) {
+  .page { padding: 0 16px 56px; }
+  .row { grid-template-columns: minmax(0, 1fr) 46px 46px 46px; }
+  .colhead .lb { display: none; }
+  .no { width: 62px; } .no svg { width: 74px; left: -6px; }
+  .sheetbtn { gap: 10px; padding-left: 8px; }
+  .total { min-width: 0; flex: 1 1 140px; }
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .item > figure.norm { grid-column: 1; }
+  .acts { justify-content: flex-start; }
+}
+@media print { .copy, .show, .primary, #toast, .tabs, .approvals { display: none !important; } .index { position: static; } .rows { max-height: none; } }
+
+/* categorias de prancha (pasta do navegador de projeto) */
+.row.gh { background: var(--raise); border-bottom: 1px solid var(--line-strong); }
+.sheetbtn.grp { gap: 10px; font-weight: 650; }
+.sheetbtn.grp .nm { font-weight: 650; }
+.sheetbtn.grp .n { color: var(--pencil); font-weight: 400; font-size: 13px; }
+.row.sheetrow .sheetbtn { padding-left: 22px; }
+
+/* ocorrências de um achado agrupado */
+.idline { margin: 4px 0 0; color: var(--pencil); font-size: 13px; }
+.idline b { color: var(--ink); font-weight: 650; }
+details.occ { margin-top: 8px; }
+details.occ > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; padding: 3px 0; }
+details.occ > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.occlist { margin: 6px 0 0; padding: 0; list-style: none; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.occlist li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.occlist li:last-child { border-bottom: 0; }
+.occlist .oc-n { color: var(--pencil); }
+.occlist .oc-id { overflow-wrap: anywhere; }
+.occlist .show, .occlist .copy { padding: 3px 10px; }
+
+/* informações do projeto (editáveis) */
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 18px; padding: 16px 0 4px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font-size: 12.5px; color: var(--pencil); }
+.field input { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 6px; padding: 7px 10px; min-width: 0; }
+.field input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.field input:disabled { opacity: .6; }
+.field input.dirty { border-color: var(--apontamento); box-shadow: inset 0 0 0 1px var(--apontamento); }
+.formacts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 12px; min-height: 40px; }
+.review { margin-top: 14px; padding: 14px 16px; border: 1.5px solid var(--ink); border-radius: 8px; }
+.review h3 { margin: 0 0 8px; font-size: 15px; }
+.review ul { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.review li { font-size: 14px; overflow-wrap: anywhere; }
+.review li .from { color: var(--pencil); text-decoration: line-through; }
+.review li .nm2 { color: var(--pencil); display: block; font-size: 12.5px; }
+
+
+/* dashboard: etapa > prancha > erros (à esquerda) e dados do projeto (à direita) */
+.stamp .proj { font-size: 17px; color: var(--pencil); letter-spacing: .01em; text-transform: uppercase; overflow-wrap: anywhere; }
+.stamp .name { font-size: 26px; }
+.stamp .addr { font-size: 13.5px; color: var(--pencil); margin-top: 2px; }
+.stamp .addr .tbd, .facts .tbd { color: var(--line-strong); font-style: italic; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: start; padding-top: 28px; }
+.tree { min-height: 320px; }
+.facts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 18px; }
+.facts .ast { color: var(--erro); margin-right: 6px; }
+.facts dl { margin: 6px 0 0; }
+.facts .fact { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.facts dt { font-size: 12.5px; color: var(--pencil); text-transform: uppercase; letter-spacing: .03em; }
+.facts dd { margin: 0; font-size: 19px; font-weight: 650; overflow-wrap: anywhere; }
+.facts dd small { display: block; font-size: 12px; font-weight: 400; color: var(--pencil); }
+.stagebox { margin: 18px 0 8px; }
+.stagehead { display: flex; align-items: baseline; gap: 10px; padding: 6px 0 8px; border-bottom: 1px solid var(--ink); }
+.stagehead .code { font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+.stagehead .gt { font-size: 22px; color: var(--pencil); }
+.stagehead .lbl { color: var(--pencil); font-size: 13.5px; }
+.stagehead .sum { margin-left: auto; font-weight: 650; font-size: 14px; }
+.stagehead .sum.bad { color: var(--erro); }
+.sheetlist { margin: 0; padding: 0; list-style: none; }
+.sheet { border-bottom: 1px solid var(--line); }
+.sheethead { display: grid; grid-template-columns: 20px 74px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 48px;
+  padding: 6px 4px 6px 14px; background: none; border: 0; text-align: left; cursor: pointer; }
+.sheethead:hover { background: var(--raise); }
+.sheethead[disabled] { cursor: default; }
+.sheethead[disabled]:hover { background: none; }
+.sheethead .chev { color: var(--pencil); transition: transform .15s; }
+.sheethead[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.sheethead .no { position: relative; width: 74px; }
+.sheethead .nm { font-size: 15px; }
+.sheethead .errs { font-weight: 650; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+.sheethead .errs.zero { color: var(--pencil); font-weight: 400; }
+.sheetbody { padding: 4px 0 18px 48px; }
+.finding { padding: 12px 0 4px; }
+.finding + .finding { border-top: 1px dashed var(--line); }
+.finding .ftitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--pencil); }
+.finding .ftitle b { color: var(--ink); font-size: 14.5px; }
+.finding .ftitle .fid { font-size: 12.5px; }
+.explain { margin: 6px 0 0; max-width: 72ch; font-size: 14.5px; }
+.fixes .flip { grid-column: 2; font-size: 12.5px; color: var(--pencil); }
+.fixes .flip.flip-ok { color: var(--ink); }
+.fixes .flip.flip-ok::before { content: "↔ "; }
+.fixes .flip.flip-no::before { content: "✕ "; color: var(--erro); }
+.board .markbar, #viewCheck > .markbar { margin: 22px 0 0; }
+#viewCheck > .approvals { margin: 22px 0 0; }
+.finding figure.norm { margin-top: 12px; }
+.nosheet { margin-top: 26px; }
+@media (max-width: 900px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .tree { padding-right: 0; border-right: 0; }
+  .sheetbody { padding-left: 12px; }
+}
+@media (max-width: 600px) {
+  .sheethead { grid-template-columns: 16px 56px minmax(0, 1fr); }
+  .sheethead .errs { grid-column: 2 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="stamp">
+    <div class="id"><span class="proj" id="projName"></span><span class="name" id="projTitle"></span>
+      <span class="addr" id="projAddr"></span></div>
+    <div class="tabs" role="tablist" aria-label="Seções">
+      <button class="tab" role="tab" id="tabProj" aria-selected="false" aria-controls="viewProj" type="button">Projeto</button>
+      <button class="tab" role="tab" id="tabCheck" aria-selected="true" aria-controls="viewCheck" type="button">Relatório</button>
+    </div>
+    <div class="meta"><span class="chip demo" id="srcTag" hidden></span><span id="gen"></span></div>
+  </header>
+
+  <section id="viewCheck" role="tabpanel" aria-labelledby="tabCheck">
+    <section class="approvals" id="approvals" aria-label="Aprovações pendentes" hidden></section>
+    <div class="markbar" id="markbar" hidden><button class="primary" id="markBtn" type="button">Marcar no desenho</button>
+      <span id="markNote"></span></div>
+    <section class="coverage" id="coverage" aria-labelledby="covH" hidden>
+      <div class="panel-head"><h2 id="covH">Conferência por norma <small>apoio à revisão, não é laudo</small></h2></div>
+      <table><thead><tr><th>Item</th><th class="n">Atende</th><th class="n">Não atende</th><th class="n">Não verificado</th></tr></thead><tbody id="covRows"></tbody></table>
+      <details id="covMore" hidden><summary id="covSum"></summary><ul id="covList"></ul></details>
+    </section>
+    <div class="board">
+      <section class="tree" aria-labelledby="treeH">
+        <div class="panel-head"><h2 id="treeH">Erros por prancha <small id="treeSum"></small></h2>
+          <button class="link" id="toggleAll" type="button">Recolher tudo</button></div>
+        <div id="tree"></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="viewProj" role="tabpanel" aria-labelledby="tabProj" hidden>
+    <div class="project">
+      <div class="stack">
+        <section aria-labelledby="infH">
+          <div class="panel-head"><h2 id="infH">Informações do projeto <small>nada é gravado no Revit sem você conferir</small></h2></div>
+          <form class="fields" id="infoForm" autocomplete="off" onsubmit="return false"></form>
+          <details class="occ" id="emptyFields" hidden><summary id="emptySum"></summary><div class="fields" id="emptyBox"></div></details>
+          <p class="note" id="infoNote"></p>
+          <div class="review" id="review" hidden>
+            <h3>Conferir antes de gravar</h3>
+            <ul id="reviewList"></ul>
+            <div class="acts" style="justify-content:flex-start">
+              <button class="primary" id="infoSave" type="button">Gravar no Revit</button>
+              <button class="copy" id="infoCancel" type="button">Voltar</button>
+            </div>
+            <p class="note" id="reviewNote"></p>
+          </div>
+          <div class="formacts"><button class="primary" id="infoReview" type="button" hidden>Revisar alterações</button></div>
+        </section>
+        <section class="facts" aria-labelledby="factsH">
+          <div class="panel-head"><h2 id="factsH">Dados do projeto</h2></div>
+          <dl id="facts"></dl>
+          <p class="note" id="factsNote"></p>
+        </section>
+      </div>
+      <div class="stack">
+        <section aria-labelledby="taskH">
+          <div class="panel-head"><h2 id="taskH">Pontos de atenção <small id="taskSum"></small></h2></div>
+          <ul class="tasks" id="tasks"></ul>
+        </section>
+      </div>
+    </div>
+  </section>
+</div>
+<aside id="sketch" hidden aria-labelledby="skTitle"><div class="sk-head"><b id="skTitle"></b><button id="skClose" type="button" aria-label="Fechar croqui">×</button></div>
+  <svg id="skSvg" viewBox="0 0 360 250" role="img" aria-label="Croqui do problema"></svg><p id="skNote"></p></aside>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:16px">Esta página precisa de JavaScript para mostrar as pranchas e os achados.</p></noscript>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var CAT = {
+    erro:        { name: 'Erros',        one: 'erro',        many: 'erros',        short: 'Erros',    rank: 0, hint: 'corrigir antes de exportar' },
+    apontamento: { name: 'Apontamentos', one: 'apontamento', many: 'apontamentos', short: 'Apont.',   rank: 1, hint: 'revisar e decidir' },
+    melhoria:    { name: 'Melhoria',     one: 'melhoria',    many: 'melhorias',    short: 'Melhoria', rank: 2, hint: 'padrão e acabamento' }
+  };
+  var CATS = ['erro', 'apontamento', 'melhoria'];
+  var PAGE = 40, PROJECT = '__project__', NOGROUP = 'Sem categoria';
+  var NBR = Object.keys(D.norms || {});
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS('http:' + '//www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function shape(cat) { return el('i', 'shape c-' + cat); }
+  function plural(n, cat) { return n + ' ' + (n === 1 ? CAT[cat].one : CAT[cat].many); }
+  function num(id) { return parseInt(String(id).replace(/\D/g, ''), 10) || 0; }
+  function natural(a, b) { return String(a).localeCompare(String(b), 'pt-BR', { numeric: true, sensitivity: 'base' }); }
+  function groupOf(f) { return f.sheet ? (f.group || NOGROUP) : null; }
+
+  var findings = D.findings.slice().sort(function (a, b) { return num(a.id) - num(b.id); });
+  var checkLabel = {};
+  D.checks.forEach(function (c) { checkLabel[c.key] = c.label; });
+
+  /* cabeçalho: nome do projeto (pasta), nome do arquivo, endereço */
+  var proj = D.project || {}, H = D.header || {};
+  var modelFile = ((D.info || {}).model || {}).file || {};
+  var fileName = H.file || String(modelFile.path || '').split(/[\\/]/).pop() || (proj.title ? proj.title + '.rvt' : 'Modelo');
+  $('projName').textContent = H.project || 'Nome do projeto a definir';
+  if (!H.project) $('projName').classList.add('tbd');
+  $('projTitle').textContent = fileName;
+  $('projTitle').title = modelFile.path || fileName;
+  var addr = $('projAddr');
+  function addrBit(text, tbd) { if (addr.childNodes.length) addr.appendChild(document.createTextNode('  ·  ')); addr.appendChild(el('span', tbd ? 'tbd' : null, text)); }
+  addrBit(H.address || 'Endereço a definir', !H.address);
+  if (H.code) addrBit('Código ' + H.code);
+  if (H.number) addrBit('Projeto nº ' + H.number);
+  if (D.source === 'mock') { $('srcTag').textContent = 'Demonstração, sem Revit'; $('srcTag').hidden = false; }
+  $('tabCheck').textContent = 'Relatório';
+  $('gen').textContent = (D.generated ? 'Dados lidos em ' + D.generated : '') + (modelFile.modified ? ' · arquivo salvo em ' + modelFile.modified : '');
+
+  /* árvore: etapa > prancha > erros (um achado aparece em cada prancha que mostra o pavimento) */
+  var STAGE_ORDER = ['EV', 'EP', 'AP', 'PL', 'EX'];
+  var sheetsAll = (D.sheets || []).slice();
+  var bySheet = {}, loose = [];
+  findings.forEach(function (f) {
+    var on = (f.sheets && f.sheets.length) ? f.sheets : (f.sheet ? [f.sheet] : []);
+    if (!on.length) { loose.push(f); return; }
+    on.forEach(function (n) { (bySheet[n] = bySheet[n] || []).push(f); });
+  });
+  sheetsAll.forEach(function (s) { if (!s.stage) s.stage = null; });
+  Object.keys(bySheet).forEach(function (n) {
+    if (!sheetsAll.some(function (s) { return s.number === n; })) sheetsAll.push({ number: n, name: '', stage: null, group: null });
+  });
+  function errCount(list) { return (list || []).reduce(function (n, f) { return n + (f.count || 1); }, 0); }
+  var onlyErrors = findings.every(function (f) { return f.category === 'erro'; });
+  function errLabel(n) {
+    if (n === 0) return onlyErrors ? 'sem erros' : 'sem achados';
+    return n + (onlyErrors ? (n === 1 ? ' erro' : ' erros') : (n === 1 ? ' achado' : ' achados'));
+  }
+  var openState = {};
+
+  function flipLine(it) {
+    if (!it.flip) return null;
+    var ok = it.flip.resolves;
+    return el('span', 'flip ' + (ok ? 'flip-ok' : 'flip-no'), ok ? 'Virar resolve: ' + it.flip.why + '.' : 'Virar não resolve: ' + it.flip.why + '.');
+  }
+  function findingBlock(f) {
+    var box = el('article', 'finding');
+    var t = el('div', 'ftitle');
+    t.appendChild(el('span', 'fid', f.id));
+    t.appendChild(el('b', null, checkLabel[f.check] || f.check));
+    if (f.level) t.appendChild(el('span', null, f.level));
+    box.appendChild(t);
+    var items = f.items || [];
+    var isNbr = NBR.indexOf(f.check) >= 0;
+    box.appendChild(el('p', 'explain', f.explain || f.message));
+    if (isNbr && items.length) {
+      var ul = el('ul', 'fixes');
+      items.forEach(function (it, i) {
+        var r = el('li');
+        r.appendChild(el('span', 'tag', tagOf(f, i)));
+        r.appendChild(el('span', 'subj', it.subject || it.label || ''));
+        r.appendChild(el('span', 'fix', it.fix || it.label || ''));
+        var fl = flipLine(it); if (fl) r.appendChild(fl);
+        r.appendChild(actionButton(f, items.length > 1 ? i : null, 'Mostrar', 'Mostrar ' + tagOf(f, i) + ' no Revit'));
+        ul.appendChild(r);
+      });
+      box.appendChild(ul);
+      var dr = drawnIn(f); if (dr) box.appendChild(dr);
+      var fig = normFigure(f.check); if (fig) box.appendChild(fig);
+    } else {
+      if (f.explain) box.appendChild(el('p', 'msg', f.message));
+      if (D.live && ((f.ids && f.ids.length) || f.view_id != null)) {
+        var acts = el('div', 'acts'); acts.style.justifyContent = 'flex-start';
+        acts.appendChild(actionButton(f, null, items.length > 1 ? 'Mostrar todos' : 'Mostrar no Revit', 'Mostrar o achado ' + f.id + ' no Revit'));
+        box.appendChild(acts);
+      }
+    }
+    return box;
+  }
+  function sheetItem(s, list, cloudIndex) {
+    var n = errCount(list);
+    var li = el('li', 'sheet');
+    li.dataset.sheet = s.number;
+    var head = el('button', 'sheethead');
+    head.type = 'button';
+    head.appendChild(el('span', 'chev', n ? '›' : ''));
+    var no = el('span', 'no', s.number);
+    if (n) no.appendChild(cloud(cloudIndex));
+    head.appendChild(no);
+    head.appendChild(el('span', 'nm', s.name || ''));
+    var errs = el('span', 'errs' + (n ? '' : ' zero'));
+    if (n) errs.appendChild(shape('erro'));
+    errs.appendChild(document.createTextNode(errLabel(n)));
+    head.appendChild(errs);
+    li.appendChild(head);
+    if (!n) { head.disabled = true; head.setAttribute('aria-label', 'Prancha ' + s.number + ', sem erros'); return li; }
+    var body = el('div', 'sheetbody');
+    body.id = 'sb-' + s.number.replace(/\W/g, '_');
+    list.forEach(function (f) { body.appendChild(findingBlock(f)); });
+    li.appendChild(body);
+    head.setAttribute('aria-controls', body.id);
+    var open = openState[s.number] !== false;
+    function setOpen(v) { openState[s.number] = v; head.setAttribute('aria-expanded', v ? 'true' : 'false'); body.hidden = !v; }
+    setOpen(open);
+    head.addEventListener('click', function () { setOpen(head.getAttribute('aria-expanded') !== 'true'); });
+    li._setOpen = setOpen;
+    return li;
+  }
+  function cloudPath(w, h, step) {
+    var d = 'M0 0', edges = [[w, 0], [0, h], [-w, 0], [0, -h]];
+    edges.forEach(function (e) {
+      var len = Math.abs(e[0] || e[1]);
+      var n = Math.max(2, Math.round(len / step)), s = len / n, r = s * 0.62;
+      for (var i = 0; i < n; i++) d += ' a' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 0 1 ' + ((e[0] ? Math.sign(e[0]) * s : 0).toFixed(2)) + ' ' + ((e[1] ? Math.sign(e[1]) * s : 0).toFixed(2));
+    });
+    return d + ' z';
+  }
+  function cloud(index) {
+    var svg = svgEl('svg', { viewBox: '-4 -4 94 44', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('path', { d: cloudPath(86, 36, 9), pathLength: '1' }));
+    svg.firstChild.style.setProperty('--i', index);
+    return svg;
+  }
+  function stageBox(code, label, sheets) {
+    var box = el('section', 'stagebox');
+    var h = el('div', 'stagehead');
+    h.appendChild(el('span', 'code', code));
+    h.appendChild(el('span', 'gt', '>'));
+    h.appendChild(el('span', 'lbl', label));
+    var total = sheets.reduce(function (n, s) { return n + errCount(bySheet[s.number]); }, 0);
+    h.appendChild(el('span', 'sum' + (total ? ' bad' : ''), errLabel(total)));
+    box.appendChild(h);
+    var ul = el('ul', 'sheetlist');
+    var ci = 0;
+    sheets.sort(function (a, b) { return natural(a.number, b.number); }).forEach(function (s) {
+      ul.appendChild(sheetItem(s, bySheet[s.number] || [], bySheet[s.number] ? ci++ : 0));
+    });
+    box.appendChild(ul);
+    return box;
+  }
+  function buildTree() {
+    var tree = $('tree');
+    var stages = {};
+    sheetsAll.forEach(function (s) { var k = s.stage || '—'; (stages[k] = stages[k] || []).push(s); });
+    var keys = Object.keys(stages).sort(function (a, b) {
+      var ia = STAGE_ORDER.indexOf(a), ib = STAGE_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || natural(a, b);
+    });
+    keys.forEach(function (k) {
+      var groups = [];
+      stages[k].forEach(function (s) { if (s.group && groups.indexOf(s.group) < 0) groups.push(s.group); });
+      var label = k === '—' ? 'Pranchas sem etapa (pasta do navegador sem EP/AP/PL/EX)' : ((D.stage_labels || {})[k] || '') + (groups.length ? ' · ' + groups.join(', ') : '');
+      tree.appendChild(stageBox(k, label, stages[k]));
+    });
+    if (loose.length) {
+      var box = el('section', 'stagebox nosheet');
+      var h = el('div', 'stagehead');
+      h.appendChild(el('span', 'code', 'Fora das pranchas'));
+      h.appendChild(el('span', 'sum bad', errLabel(errCount(loose))));
+      box.appendChild(h);
+      box.appendChild(el('p', 'note', 'O pavimento destes achados não tem planta colocada em prancha.'));
+      loose.forEach(function (f) { box.appendChild(findingBlock(f)); });
+      tree.appendChild(box);
+    }
+    if (!sheetsAll.length && !loose.length) tree.appendChild(el('p', 'empty', 'Nenhuma prancha no modelo.'));
+    var total = errCount(findings);
+    var sheetsWith = Object.keys(bySheet).length;
+    $('treeSum').textContent = total ? '(' + errLabel(total) + ' em ' + sheetsWith + (sheetsWith === 1 ? ' prancha' : ' pranchas') + ')' : '(nenhum erro)';
+    var allOpen = true;
+    $('toggleAll').hidden = !sheetsWith;
+    $('toggleAll').addEventListener('click', function () {
+      allOpen = !allOpen;
+      tree.querySelectorAll('li.sheet').forEach(function (li) { if (li._setOpen) li._setOpen(allOpen); });
+      $('toggleAll').textContent = allOpen ? 'Recolher tudo' : 'Abrir tudo';
+    });
+  }
+
+  function buildCoverage() {
+    var rows = D.coverage || [], missing = [];
+    $('coverage').hidden = !rows.length;
+    rows.forEach(function (c) {
+      var tr = el('tr'), td = el('td', null, c.norm + ', item ' + c.item);
+      td.appendChild(el('small', null, c.limit));
+      tr.appendChild(td);
+      tr.appendChild(el('td', 'n', c.pass));
+      tr.appendChild(el('td', 'n' + (c.fail ? ' bad' : ''), c.fail));
+      tr.appendChild(el('td', 'n' + (c.unverified ? ' unk' : ''), c.unverified));
+      $('covRows').appendChild(tr);
+      (c.unverified_items || []).forEach(function (u) { missing.push(u.subject + (u.level ? ' (' + u.level + ')' : '') + ', item ' + c.item + ': ' + u.reason); });
+    });
+    $('covMore').hidden = !missing.length;
+    $('covSum').textContent = 'O que não deu para verificar (' + missing.length + ')';
+    missing.forEach(function (text) { $('covList').appendChild(el('li', null, text)); });
+  }
+
+  /* dados do projeto (direita); sem dado = placeholder, melhoria futura */
+  function buildFacts() {
+    var dl = $('facts');
+    var missing = 0;
+    (D.facts || []).forEach(function (f) {
+      var row = el('div', 'fact');
+      row.appendChild(el('dt', null, f.label));
+      var dd = el('dd', f.value ? null : 'tbd', f.value || 'a definir');
+      if (f.value && f.source) dd.appendChild(el('small', null, f.source));
+      if (!f.value) missing++;
+      row.appendChild(dd);
+      dl.appendChild(row);
+    });
+    $('factsNote').textContent = '';
+  }
+
+  /* lista de achados */
+  var toastTimer;
+  function toast(text, ms) {
+    var t = $('toast');
+    t.textContent = text; t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, ms || 2400);
+  }
+  function liveMessage(j) {
+    var r = j.revit || {};
+    if (r.mock) return 'Demonstração: sem Revit conectado, nada mudou na tela.';
+    var parts = [];
+    if (r.view) parts.push('vista “' + r.view + '”');
+    if (r.selected) parts.push(r.selected + (r.selected === 1 ? ' elemento selecionado' : ' elementos selecionados'));
+    var msg = parts.length ? 'No Revit: ' + parts.join(', ') + '.' : 'O Revit respondeu, mas não achou nada para mostrar.';
+    if (r.notes && r.notes.length) msg += ' ' + r.notes.join(' ');
+    return msg;
+  }
+  function post(path, payload) {
+    payload.token = D.live.token; payload.run = D.live.run;
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); });
+  }
+  function showInRevit(f, btn, item) {
+    btn.disabled = true;
+    var payload = { finding: f.id };
+    if (item != null) payload.item = item;
+    post('/show', payload).then(function (res) {
+      toast(res.ok ? liveMessage(res.j) : (res.j.error || 'O servidor recusou o pedido.'), 4200);
+    }, function () {
+      toast('Sem conexão com o servidor do relatório. Peça um novo relatório ao Claude.', 4200);
+    }).then(function () { btn.disabled = false; });
+  }
+  function actionButton(f, item, label, aria) {
+    /* sem o servidor ao vivo (arquivo aberto direto) não há como falar com o Revit: o croqui ainda abre */
+    var it = (f.items || [])[item == null ? 0 : item];
+    var b = el('button', D.live ? 'show' : 'copy', D.live ? label : 'Croqui');
+    b.type = 'button';
+    b.setAttribute('aria-label', aria);
+    b.addEventListener('click', function () { if (it && it.sketch) drawSketch(it, f); if (D.live) showInRevit(f, b, item); });
+    if (!D.live && !(it && it.sketch)) b.hidden = true;
+    return b;
+  }
+  function tagOf(f, i) { return (f.items || []).length > 1 ? f.id + '.' + (i + 1) : String(f.id); }
+  function drawnIn(f) {
+    var m = D.marked;
+    if (!m || !m.views) return null;
+    var vs = m.views.filter(function (v) { return !v.level || v.level === f.level; });
+    if (!vs.length) return null;
+    var p = el('p', 'drawn');
+    p.appendChild(document.createTextNode('Marcado no desenho em ' + m.when + ': '));
+    vs.forEach(function (v, i) {
+      if (i) p.appendChild(document.createTextNode('; '));
+      p.appendChild(el('b', null, v.sheet ? 'prancha ' + v.sheet : v.name));
+      if (v.sheet) p.appendChild(document.createTextNode(' (vista ' + v.name + ')'));
+    });
+    return p;
+  }
+  function normFigure(check) {
+    var n = (D.norms || {})[check];
+    if (!n) return null;
+    var fig = el('figure', 'norm');
+    var cap = el('figcaption');
+    cap.appendChild(el('b', null, n.title + ', item ' + n.item));
+    cap.appendChild(document.createTextNode('. Mede: ' + n.measures + '. Limite: ' + n.limit + '. Confira na norma antes de alterar o projeto.'));
+    fig.appendChild(cap);
+    return fig;
+  }
+
+
+  /* croqui (NBR 9050): desenho simples do problema, em metros, com a régua do mínimo exigido */
+  function sv(tag, attrs, text) { var e = svgEl(tag, attrs); if (text != null) e.textContent = text; return e; }
+  function mm(v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' m'; }
+  function drawSketch(it, f) {
+    var k = it.sketch, svg = $('skSvg'), W = 360, H = 250, pad = 26;
+    svg.textContent = '';
+    var parts = [];
+    function fit(minx, miny, maxx, maxy) {
+      var s = Math.min((W - 2 * pad) / Math.max(maxx - minx, 0.01), (H - 2 * pad) / Math.max(maxy - miny, 0.01));
+      var ox = (W - (maxx - minx) * s) / 2, oy = (H - (maxy - miny) * s) / 2;
+      return { s: s, x: function (x) { return ox + (x - minx) * s; }, y: function (y) { return H - oy - (y - miny) * s; } };
+    }
+    if (k.type === 'room') {
+      var pts = [].concat.apply([], k.loops);
+      var minx = Math.min.apply(null, pts.map(function (p) { return p[0]; })), maxx = Math.max.apply(null, pts.map(function (p) { return p[0]; }));
+      var miny = Math.min.apply(null, pts.map(function (p) { return p[1]; })), maxy = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
+      var c = k.center, r = k.need;
+      var t = fit(Math.min(minx, c[0] - r), Math.min(miny, c[1] - r), Math.max(maxx, c[0] + r), Math.max(maxy, c[1] + r));
+      var d = k.loops.map(function (loop) { return 'M' + loop.map(function (p) { return t.x(p[0]).toFixed(1) + ' ' + t.y(p[1]).toFixed(1); }).join(' L') + ' Z'; }).join(' ');
+      svg.appendChild(sv('path', { d: d, 'class': 'room', 'fill-rule': 'evenodd' }));
+      svg.appendChild(sv('circle', { cx: t.x(c[0]), cy: t.y(c[1]), r: k.fit * t.s, 'class': 'fit' }));
+      svg.appendChild(sv('circle', { cx: t.x(c[0]), cy: t.y(c[1]), r: r * t.s, 'class': 'need' }));
+      svg.appendChild(sv('text', { x: t.x(c[0]), y: t.y(c[1]) + 4, 'text-anchor': 'middle', 'class': 'r' }, 'Ø ' + mm(2 * k.fit)));
+      parts.push('Linha contínua: maior círculo que cabe (Ø ' + mm(2 * k.fit) + '). Tracejado vermelho: giro exigido Ø ' + mm(2 * r) + '.');
+    } else if (k.type === 'ramp') {
+      var tr = fit(0, -0.4, Math.max(k.length, k.need || 0), k.rise + 0.4);
+      if (k.need) svg.appendChild(sv('path', { d: 'M' + tr.x(0) + ' ' + tr.y(0) + ' L' + tr.x(k.need) + ' ' + tr.y(k.rise), 'class': 'need' }));
+      svg.appendChild(sv('path', { d: 'M' + tr.x(0) + ' ' + tr.y(0) + ' L' + tr.x(k.length) + ' ' + tr.y(0) + ' L' + tr.x(k.length) + ' ' + tr.y(k.rise) + ' Z', 'class': 'bad' }));
+      svg.appendChild(sv('text', { x: tr.x(k.length / 2), y: tr.y(0) + 16, 'text-anchor': 'middle', 'class': 'r' }, mm(k.length)));
+      svg.appendChild(sv('text', { x: tr.x(k.length) - 4, y: tr.y(k.rise) - 6, 'text-anchor': 'end' }, 'desnível ' + mm(k.rise)));
+      parts.push('Contínua: rampa do modelo.' + (k.need ? ' Tracejada: mesmo desnível com o comprimento mínimo (' + mm(k.need) + ').' : ' O desnível passa do máximo de um segmento.'));
+    } else {
+      var w = k.width || 0.8, ww = k.wall_w || 0.15, sides = k.sides || [], need = k.min || 0;
+      var reach = Math.max.apply(null, [0.6].concat(sides.map(function (s) { return Math.max(s.clear, s.min); }))) + 0.25;
+      var t2 = fit(-0.45, -0.95, w + reach, ww / 2 + w + 0.2);
+      var X = t2.x, Y = t2.y, S = t2.s;
+      svg.appendChild(sv('rect', { x: X(-0.45), y: Y(ww / 2), width: 0.45 * S, height: ww * S, 'class': 'wall' }));
+      svg.appendChild(sv('rect', { x: X(w), y: Y(ww / 2), width: reach * S, height: ww * S, 'class': 'wall' }));
+      svg.appendChild(sv('line', { x1: X(0), y1: Y(ww / 2), x2: X(0), y2: Y(ww / 2 + w), 'class': 'leaf' }));
+      svg.appendChild(sv('path', { d: 'M' + X(w) + ' ' + Y(ww / 2) + ' A' + (w * S) + ' ' + (w * S) + ' 0 0 0 ' + X(0) + ' ' + Y(ww / 2 + w), 'class': 'swing' }));
+      if (k.type === 'door_width') {
+        svg.appendChild(sv('line', { x1: X(0), y1: Y(-0.35), x2: X(w), y2: Y(-0.35), 'class': 'bad' }));
+        svg.appendChild(sv('line', { x1: X(0), y1: Y(-0.6), x2: X(need), y2: Y(-0.6), 'class': 'need' }));
+        svg.appendChild(sv('text', { x: X(w / 2), y: Y(-0.35) - 5, 'text-anchor': 'middle', 'class': 'r' }, 'vão ' + mm(w)));
+        svg.appendChild(sv('text', { x: X(need / 2), y: Y(-0.6) + 14, 'text-anchor': 'middle' }, 'mínimo ' + mm(need)));
+        parts.push('Vermelho: vão da porta. Tracejado: mínimo da NBR 9050 (6.11.2.4).');
+      } else {
+        sides.forEach(function (s) {
+          var sign = s.side === 'pull' ? 1 : -1, yy = sign * (ww / 2 + 0.25);
+          svg.appendChild(sv('line', { x1: X(w), y1: Y(yy), x2: X(w + s.clear), y2: Y(yy), 'class': 'bad' }));
+          svg.appendChild(sv('line', { x1: X(w + s.clear), y1: Y(sign * ww / 2), x2: X(w + s.clear), y2: Y(sign * (ww / 2 + 0.7)), 'class': 'bad' }));
+          svg.appendChild(sv('line', { x1: X(w), y1: Y(yy + sign * 0.18), x2: X(w + s.min), y2: Y(yy + sign * 0.18), 'class': 'need' }));
+          svg.appendChild(sv('text', { x: X(w + s.clear / 2), y: Y(yy) + (sign > 0 ? -5 : 13), 'text-anchor': 'middle', 'class': 'r' }, mm(s.clear)));
+          svg.appendChild(sv('text', { x: X(w + s.min) + 4, y: Y(yy + sign * 0.18) + 4 }, 'mín. ' + mm(s.min)));
+        });
+        svg.appendChild(sv('text', { x: X(w), y: Y(ww / 2 + w) - 4, 'text-anchor': 'middle' }, 'maçaneta'));
+        parts.push('A folha abre para cima. Vermelho: espaço livre medido junto à maçaneta até o que limita; tracejado: mínimo (0,60 m no lado de abertura, 0,30 m no oposto).');
+      }
+    }
+    $('skTitle').textContent = it.label || f.message;
+    $('skNote').textContent = parts.join(' ');
+    $('sketch').hidden = false;
+  }
+  $('skClose').addEventListener('click', function () { $('sketch').hidden = true; });
+
+  /* Aprovações: toda mudança (marcar no desenho, scripts) espera o clique da pessoa aqui ou no card do chat */
+  var cards = {};
+  var ACTION = { mark_plan: 'Marcar no desenho', save_script: 'Salvar rascunho de script', run_on_model: 'Executar script no modelo',
+    promote: 'Promover script', publish_button: 'Publicar botão no Revit' };
+  function renderCard(c) {
+    var box = cards[c.proposal_id];
+    if (!box) {
+      box = cards[c.proposal_id] = el('article', 'card');
+      $('approvals').appendChild(box);
+    } else if (box.dataset.done) {
+      return;
+    }
+    box.textContent = '';
+    box.appendChild(el('h3', null, (ACTION[c.action] || c.action) + ' · proposta ' + c.proposal_id));
+    box.appendChild(el('p', 'sum', c.summary));
+    if (c.warnings && c.warnings.length) {
+      var ul = el('ul');
+      c.warnings.forEach(function (w) { ul.appendChild(el('li', null, w)); });
+      box.appendChild(ul);
+    }
+    if (c.checks && c.checks.length) {
+      var ck = el('ul', 'checks');
+      c.checks.forEach(function (x) {
+        var li = el('li', 'ck-' + x.state);
+        li.appendChild(el('span', 'ic', { ok: '✓', fail: '✗', warn: '!' }[x.state] || '·'));
+        var t = el('span', null, x.label); t.appendChild(el('small', null, x.detail || ''));
+        li.appendChild(t); ck.appendChild(li);
+      });
+      box.appendChild(ck);
+    }
+    if (c.script) box.appendChild(el('p', 'scriptname', 'Script: ' + c.script));
+    if (c.diff) box.appendChild(el('pre', null, c.diff));
+    var acts = el('div', 'acts');
+    if (c.can_apply) {
+      var ok = el('button', 'primary', 'Aplicar'); ok.type = 'button';
+      var no = el('button', 'copy', 'Cancelar'); no.type = 'button';
+      ok.addEventListener('click', function () { decide(c, 'apply', box, [ok, no]); });
+      no.addEventListener('click', function () { decide(c, 'reject', box, [ok, no]); });
+      acts.appendChild(ok); acts.appendChild(no);
+    } else {
+      acts.appendChild(el('span', 'noloc', c.blocked || 'Não pode ser aplicada.'));
+    }
+    box.appendChild(acts);
+    $('approvals').hidden = false;
+  }
+  function decide(c, decision, box, btns) {
+    btns.forEach(function (b) { b.disabled = true; });
+    post('/decide', { proposal: c.proposal_id, decision: decision }).then(function (res) {
+      var msg = res.j.message || res.j.error || (res.ok ? 'Feito.' : 'O servidor recusou o pedido.');
+      box.dataset.done = '1';
+      btns.forEach(function (b) { b.hidden = true; });
+      box.appendChild(el('p', 'res', msg));
+      try { sessionStorage.setItem('revit-qa-mcp-toast', msg); } catch (e) { /* sem storage: só não repete a mensagem */ }
+    }, function () {
+      btns.forEach(function (b) { b.disabled = false; });
+      toast('Sem conexão com o servidor do relatório.', 4200);
+    });
+  }
+  var NBR_COUNT = findings.filter(function (f) { return NBR.indexOf(f.check) >= 0 && (f.items || []).some(function (i) { return i.geom; }); }).reduce(function (n, f) { return n + (f.count || 1); }, 0);
+  if (NBR_COUNT && D.live) {
+    $('markbar').hidden = false;
+    $('markNote').textContent = 'Desenha em vermelho, nas plantas que estão em prancha, cada ocorrência com o seu nº (3.1, 3.2...). Você confere antes de aplicar.';
+    $('markBtn').addEventListener('click', function () {
+      var btn = $('markBtn'); btn.disabled = true;
+      post('/propose_marks', {}).then(function (res) {
+        if (res.ok && res.j.card) { renderCard(res.j.card); cards[res.j.card.proposal_id].scrollIntoView({ block: 'center' }); return; }
+        toast(res.j.error || 'O servidor recusou o pedido.', 4200);
+      }, function () { toast('Sem conexão com o servidor do relatório.', 4200); }).then(function () { btn.disabled = false; });
+    });
+  }
+  function poll() {
+    post('/pending', {}).then(function (res) {
+      if (!res.ok) return;
+      if (version === null) version = res.j.version;
+      else if (res.j.version !== version) { location.reload(); return; }   /* relatório novo (QA ou marcação): recarrega */
+      (res.j.proposals || []).forEach(renderCard);
+    }, function () { /* servidor fechado: a página continua legível */ });
+  }
+  var version = null;
+  if (D.live) {
+    poll();
+    setInterval(poll, 3000);
+    try {
+      var last = sessionStorage.getItem('revit-qa-mcp-toast');
+      if (last) { sessionStorage.removeItem('revit-qa-mcp-toast'); toast(last, 5000); }
+    } catch (e) { /* sem storage */ }
+  }
+
+  /* aba Projeto */
+  var info = D.info || {};
+  var fieldRecs = [];
+  function buildFields(params) {
+    var filled = $('infoForm'), emptyBox = $('emptyBox');
+    params.forEach(function (p) {
+      var wrap = el('div', 'field');
+      var id = 'fld' + fieldRecs.length;
+      var lab = el('label', null, p.name); lab.htmlFor = id;
+      var inp = el('input'); inp.type = 'text'; inp.id = id; inp.value = p.value || ''; inp.maxLength = 500;
+      if (p.readonly) inp.disabled = true;
+      var rec = { key: p.key, name: p.name, old: inp.value, orig: p.value || '', input: inp, readonly: !!p.readonly };
+      inp.addEventListener('input', updateDirty);
+      wrap.appendChild(lab); wrap.appendChild(inp);
+      (rec.old === '' ? emptyBox : filled).appendChild(wrap);
+      fieldRecs.push(rec);
+    });
+    var empties = emptyBox.children.length;
+    $('emptyFields').hidden = !empties;
+    $('emptySum').textContent = 'Campos vazios (' + empties + ')';
+    if (!params.length) $('infoNote').textContent = 'O Revit não devolveu as informações do projeto neste modelo.';
+  }
+  function changedFields() { return fieldRecs.filter(function (r) { return !r.readonly && r.input.value !== r.old; }); }
+  function updateDirty() {
+    var ch = changedFields();
+    fieldRecs.forEach(function (r) { r.input.classList.toggle('dirty', !r.readonly && r.input.value !== r.old); });
+    $('infoReview').hidden = !ch.length;
+    if (!ch.length) $('review').hidden = true;
+  }
+  function openReview() {
+    var ch = changedFields(), list = $('reviewList');
+    list.textContent = '';
+    ch.forEach(function (r) {
+      var li = el('li');
+      li.appendChild(el('span', 'nm2', r.name));
+      if (r.orig) { li.appendChild(el('span', 'from', r.orig)); li.appendChild(document.createTextNode('  →  ')); }
+      li.appendChild(el('b', null, r.input.value === '' ? '(vazio)' : r.input.value));
+      list.appendChild(li);
+    });
+    $('reviewNote').textContent = D.live ? '' : 'Para gravar, abra o relatório pelo endereço local (peça um novo relatório ao Claude).';
+    $('infoSave').hidden = !D.live;
+    $('review').hidden = false;
+    $('infoReview').hidden = true;
+  }
+  function saveInfo() {
+    var ch = changedFields();
+    if (!ch.length) return;
+    var btn = $('infoSave'); btn.disabled = true;
+    post('/project_info', { changes: ch.map(function (r) { return { key: r.key, value: r.input.value, old: r.orig }; }) }).then(function (res) {
+      var j = res.j || {};
+      if (res.ok && j.ok && j.mock) { toast(j.note || 'Demonstração: nada foi gravado.', 4200); return; }
+      if (res.ok && j.ok) {
+        ch.forEach(function (r) { r.old = r.orig = r.input.value; });
+        updateDirty();
+        $('review').hidden = true;
+        toast('Gravado no Revit: ' + ch.length + (ch.length === 1 ? ' campo.' : ' campos.'), 4200);
+        return;
+      }
+      $('reviewNote').textContent = (j.problems && j.problems.length ? j.problems.join(' ') : (j.error || 'O servidor recusou o pedido.'));
+    }, function () {
+      $('reviewNote').textContent = 'Sem conexão com o servidor do relatório. Peça um novo relatório ao Claude.';
+    }).then(function () { btn.disabled = false; });
+  }
+  $('infoReview').addEventListener('click', openReview);
+  $('infoCancel').addEventListener('click', function () { $('review').hidden = true; updateDirty(); });
+  $('infoSave').addEventListener('click', saveInfo);
+
+
+  function buildProject() {
+    var model = info.model || {};
+    buildFields(model.params || []);
+
+    var tasks = $('tasks');
+    var points = (info.points || []).slice();
+    points.sort(function (a, b) { return CAT[a.level].rank - CAT[b.level].rank; });
+    $('taskSum').textContent = points.length ? '(' + points.length + ')' : '';
+    if (!points.length) tasks.appendChild(el('li', 'empty', 'Nada pendente com os dados disponíveis.'));
+    points.forEach(function (t) {
+      var li = el('li', 'task');
+      var head = el('b', 'where'); head.appendChild(shape(t.level)); head.appendChild(document.createTextNode(t.title));
+      li.appendChild(head);
+      li.appendChild(el('span', null, t.why));
+      tasks.appendChild(li);
+    });
+  }
+
+  /* abas */
+  function showTab(name) {
+    var proj2 = name === 'projeto';
+    $('viewCheck').hidden = proj2; $('viewProj').hidden = !proj2;
+    $('tabCheck').setAttribute('aria-selected', proj2 ? 'false' : 'true');
+    $('tabProj').setAttribute('aria-selected', proj2 ? 'true' : 'false');
+    try { history.replaceState(null, '', proj2 ? '#projeto' : location.pathname + location.search); } catch (e) { /* arquivo local */ }
+  }
+  $('tabCheck').addEventListener('click', function () { showTab('relatorio'); });
+  $('tabProj').addEventListener('click', function () { showTab('projeto'); });
+
+  buildCoverage();
+  buildTree();
+  buildFacts();
+  buildProject();
+  if (location.hash === '#projeto') showTab('projeto');
+})();
+</script>
+</body>
+</html>

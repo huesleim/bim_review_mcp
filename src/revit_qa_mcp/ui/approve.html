@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>Aprovação</title>
+<style>
+  :root { --fg:#1d1d1f; --mut:#6b6b70; --line:#d9d9de; --bg:#fff; --ok:#1f7a45; --bad:#b3261e; --warn:#8a5a00; --btn:#1d1d1f; --btnfg:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f2f2f3; --mut:#a0a0a8; --line:#3a3a40; --bg:#1c1c1f; --ok:#59c98b; --bad:#ff8a80; --warn:#f0b44c; --btn:#f2f2f3; --btnfg:#1c1c1f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:14px; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
+  h1 { font-size:15px; margin:0 0 2px; font-weight:650; }
+  .id { color:var(--mut); font-size:12px; }
+  p.sum { margin:8px 0 10px; }
+  .nums { display:flex; gap:18px; margin:10px 0; }
+  .nums div { min-width:70px; }
+  .nums b { display:block; font-size:22px; font-weight:650; line-height:1.1; }
+  .nums span { font-size:12px; color:var(--mut); }
+  .nums .del b { color:var(--bad); }
+  ul.warn { margin:8px 0; padding-left:18px; color:var(--warn); }
+  ul.checks { margin:8px 0; padding:0; list-style:none; display:grid; gap:4px; }
+  ul.checks li { display:grid; grid-template-columns:1.4em 1fr; gap:4px; }
+  ul.checks .ic { font-weight:700; } ul.checks .ok { color:var(--ok); } ul.checks .fail { color:var(--bad); } ul.checks .warn { color:var(--warn); }
+  ul.checks small { display:block; color:var(--mut); }
+  details { margin:8px 0; border-top:1px solid var(--line); padding-top:6px; }
+  summary { cursor:pointer; color:var(--mut); font-size:13px; }
+  pre { margin:6px 0 0; max-height:220px; overflow:auto; font:12px/1.4 ui-monospace,Consolas,monospace; white-space:pre-wrap; word-break:break-word; }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  button { font:inherit; font-weight:600; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--btn); color:var(--btnfg); border-color:var(--btn); }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible { outline:2px solid var(--fg); outline-offset:2px; }
+  .state { margin-top:12px; font-weight:600; }
+  .state.ok { color:var(--ok); } .state.bad { color:var(--bad); }
+</style></head>
+<body>
+<h1 id="title">Aguardando a proposta…</h1>
+<div class="id" id="pid"></div>
+<p class="sum" id="sum"></p>
+<div class="nums" id="nums" hidden>
+  <div><b id="n_add">0</b><span>criados</span></div>
+  <div><b id="n_mod">0</b><span>alterados</span></div>
+  <div class="del"><b id="n_del">0</b><span>apagados</span></div>
+</div>
+<ul class="checks" id="checks" hidden></ul>
+<ul class="warn" id="warn"></ul>
+<details id="det" hidden><summary>Ver detalhes</summary><pre id="log"></pre></details>
+<div class="row" id="row" hidden>
+  <button class="primary" id="go">Aplicar</button>
+  <button id="no">Cancelar</button>
+</div>
+<div class="state" id="state"></div>
+<script type="module">
+__BUNDLE__
+const $ = (id) => document.getElementById(id);
+const app = new App({ name: "revit-qa-mcp aprovação", version: "1.0.0" });
+let pid = null, busy = false;
+const LABEL = { save_script: "Salvar rascunho de script", run_on_model: "Executar no modelo aberto", promote: "Guardar na biblioteca", publish_button: "Publicar como botão no Revit (Revit QA › FERRAMENTAS TRIAGEM)", mark_plan: "Marcar na planta (NBR 9050)", export_sheets: "Exportar pranchas (script verificado)" };
+
+function setState(text, cls) { const s = $("state"); s.textContent = text || ""; s.className = "state " + (cls || ""); }
+function render(d) {
+  pid = d.proposal_id;
+  $("title").textContent = LABEL[d.action] || "Aprovação";
+  $("pid").textContent = "proposta " + d.proposal_id;
+  $("sum").textContent = d.summary || "";
+  const t = d.totals;
+  $("nums").hidden = !t;
+  if (t) { $("n_add").textContent = t.added; $("n_mod").textContent = t.modified; $("n_del").textContent = t.deleted; }
+  const ck = $("checks"), IC = { ok: "✓", fail: "✗", warn: "!" };
+  ck.replaceChildren(...(d.checks || []).map((c) => { const li = document.createElement("li"); const i = Object.assign(document.createElement("span"), { className: "ic " + c.state, textContent: IC[c.state] || "·" }); const t = document.createElement("span"); t.textContent = c.label; const sm = document.createElement("small"); sm.textContent = c.detail || ""; t.appendChild(sm); li.append(i, t); return li; }));
+  ck.hidden = !(d.checks && d.checks.length);
+  const w = $("warn"); w.replaceChildren(...(d.warnings || []).map((x) => Object.assign(document.createElement("li"), { textContent: x })));
+  const lines = [].concat(d.log || [], d.diff ? ["", d.script && d.action !== "export_sheets" ? "--- script " + d.script + " ---" : "--- detalhes ---", d.diff] : []);
+  $("log").textContent = lines.join("\n");
+  $("det").hidden = lines.length === 0;
+  const del = t && t.deleted > 0;
+  $("go").textContent = del ? "Aplicar (apaga " + t.deleted + " elementos)" : "Aplicar";
+  const open = d.can_apply;
+  $("row").hidden = !open;
+  if (!open) setState(d.blocked || "Esta proposta não está mais pendente.", "bad");
+  else setState("");
+}
+function fromResult(r) { return (r && r.structuredContent) || null; }
+
+app.ontoolresult = (r) => { const d = fromResult(r); if (d) render(d); else setState((r && r.content && r.content[0] && r.content[0].text) || "Sem dados.", "bad"); };
+
+async function decide(tool, okText) {
+  if (busy) return; busy = true; $("go").disabled = true; $("no").disabled = true; setState("Aguarde…");
+  try {
+    const r = await app.callServerTool({ name: tool, arguments: { proposal_id: pid } });
+    const d = fromResult(r) || {};
+    $("row").hidden = true;
+    if (d.error || r.isError) { setState(d.error || "Falhou.", "bad"); }
+    else {
+      setState(d.message || okText, d.ok === false ? "bad" : "ok");
+      if (d.log && d.log.length) { $("log").textContent = d.log.join("\n"); $("det").hidden = false; $("det").open = true; }
+    }
+    try { await app.sendMessage({ role: "user", content: [{ type: "text", text: d.notify || ("Resultado do card " + pid + ": " + (d.message || okText)) }] }); } catch (e) {}
+  } catch (e) {
+    setState("Erro: " + (e && e.message ? e.message : e), "bad"); $("go").disabled = false; $("no").disabled = false;
+  }
+  busy = false;
+}
+$("go").onclick = () => decide("approve_and_apply", "Aplicado.");
+$("no").onclick = () => decide("reject_from_card", "Cancelado.");
+await app.connect();
+</script>
+</body></html>

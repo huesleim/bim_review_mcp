@@ -1,0 +1,10 @@
+{
+  "drafts/NBR9050__Espelhar_macaneta_portas.py": {
+    "origin": "claude",
+    "reason": "NBR 9050 6.11.2.2: espelha a maçaneta (flipHand) das portas selecionadas; a folha continua abrindo para o mesmo ambiente."
+  },
+  "verified/Pranchas__Renumerar.py": {
+    "origin": "example",
+    "summary": "Renumera as pranchas selecionadas a partir de um número inicial."
+  }
+}

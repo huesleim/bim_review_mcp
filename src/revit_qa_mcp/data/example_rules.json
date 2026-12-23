@@ -1,0 +1,183 @@
+{
+  "_comment": "Regras de exemplo com dados fictícios. Copie, ajuste ao seu padrão e aponte REVIT_QA_RULES para a cópia. Lido de novo a cada QA.",
+  "export_name": {
+    "example": "P016-ARQ-EP-0001-R01",
+    "separator": "-",
+    "segments": [
+      {
+        "key": "project",
+        "label": "Número do projeto",
+        "pattern": "P\\d{3}"
+      },
+      {
+        "key": "discipline",
+        "label": "Disciplina",
+        "pattern": "[A-Z]{3}"
+      },
+      {
+        "key": "stage",
+        "label": "Etapa",
+        "pattern": "EV|EP|AP|PL|EX"
+      },
+      {
+        "key": "sheet",
+        "label": "Número da prancha",
+        "pattern": "\\d{4}"
+      },
+      {
+        "key": "revision",
+        "label": "Revisão",
+        "pattern": "R\\d{2}"
+      }
+    ]
+  },
+  "sheet_number_pattern": "^\\d{4}$",
+  "stage_labels": {
+    "EV": "Estudo de viabilidade",
+    "EP": "Estudo",
+    "AP": "Anteprojeto",
+    "PL": "Projeto legal",
+    "EX": "Executivo"
+  },
+  "sheet_stages": {
+    "ESTUDO": "EP",
+    "ANTEPROJETO": "AP",
+    "LEGAL": "PL",
+    "EXECUTIVO": "EX",
+    "VIABILIDADE": "EV"
+  },
+  "nbr9050_doors": {
+    "pull_side_min_m": 0.6,
+    "push_side_min_m": 0.3,
+    "ignore_types_containing": [
+      "shaft",
+      "alçapão",
+      "portinhola"
+    ],
+    "min_width_m": 0.8,
+    "width_tolerance_m": 0.02
+  },
+  "nbr9050_rooms": {
+    "turning_radius_m": 0.75,
+    "ignore_names_containing": [
+      "shaft",
+      "duto",
+      "prumada",
+      "vazio"
+    ]
+  },
+  "nbr9050_ramps": {
+    "limits": [
+      {
+        "max_rise_m": 0.8,
+        "ratio": 12
+      },
+      {
+        "max_rise_m": 1.0,
+        "ratio": 16
+      },
+      {
+        "max_rise_m": 1.5,
+        "ratio": 20
+      }
+    ]
+  },
+  "overlap": {
+    "min_ratio": 0.3,
+    "max_items_per_view": 400,
+    "ignore_views": []
+  },
+  "count_mismatch": {
+    "only_names_containing": [
+      "vaga"
+    ]
+  },
+  "revit_warnings": {
+    "keep_keywords": [
+      "sobrepo",
+      "overlap",
+      "duplic",
+      "enclosed",
+      "delimit"
+    ],
+    "error_keywords": [
+      "sobrepo",
+      "overlap",
+      "duplic",
+      "enclosed",
+      "delimit"
+    ],
+    "drop_keywords": [
+      "marca",
+      "mark",
+      "linha de separacao",
+      "room separation"
+    ]
+  },
+  "only_checks": [],
+  "disabled_checks": [],
+  "categories": {},
+  "project_info_fields": [
+    "nome do projeto",
+    "nome do empreendimento",
+    "empreendimento",
+    "endereco",
+    "numero do projeto",
+    "codigo",
+    "cliente",
+    "etapa",
+    "fase",
+    "disciplina",
+    "data de emissao"
+  ],
+  "project_facts": [
+    {
+      "key": "site_area",
+      "label": "Área do terreno",
+      "params": [
+        "area do terreno",
+        "area terreno"
+      ]
+    },
+    {
+      "key": "towers",
+      "label": "Número de torres",
+      "params": [
+        "numero de torres",
+        "torres"
+      ]
+    },
+    {
+      "key": "units",
+      "label": "Número de unidades",
+      "params": [
+        "numero de unidades",
+        "unidades"
+      ]
+    },
+    {
+      "key": "parking",
+      "label": "Número de vagas",
+      "params": [
+        "numero de vagas",
+        "vagas"
+      ],
+      "count": "parking"
+    },
+    {
+      "key": "typology",
+      "label": "Tipologia",
+      "params": [
+        "tipologia"
+      ]
+    }
+  ],
+  "_help": {
+    "only_checks": "com itens, o QA roda só estas checagens",
+    "disabled_checks": "não rodam por padrão, mas rodam se pedidas pelo nome",
+    "categories": "troca a categoria de uma checagem: erro, apontamento ou melhoria",
+    "sheet_stages": "palavra na pasta do navegador de pranchas do Revit -> etapa",
+    "nbr9050_ramps": "ratio 12 = 1:12 (8,33%); vale o primeiro max_rise_m que comporta o desnível do segmento",
+    "revit_warnings": "só entram avisos com keep_keywords e sem drop_keywords (sem acento)"
+  }
+}

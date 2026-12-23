@@ -1,0 +1,27 @@
+[project]
+name = "revit-qa-mcp"
+version = "0.2.0"
+description = "MCP server that checks a Revit model against accessibility rules (NBR 9050) and lets Claude propose changes that a person approves"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.2,<2"]
+
+[project.optional-dependencies]
+dev = ["pytest", "playwright"]
+
+[project.scripts]
+revit-qa-mcp = "revit_qa_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+revit_qa_mcp = ["*.html", "ui/*", "data/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
